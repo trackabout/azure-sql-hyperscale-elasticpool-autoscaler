@@ -251,7 +251,10 @@ public class SentryEventThrottleTests
     [Fact]
     public void WindowFromConfiguration_NotSet_DefaultsToFifteenMinutes()
     {
-        Assert.Equal(TimeSpan.FromMinutes(15), SentryEventThrottle.WindowFromConfiguration(ConfigurationWith(null)));
+        var window = SentryEventThrottle.WindowFromConfiguration(ConfigurationWith(null), out var problem);
+
+        Assert.Equal(TimeSpan.FromMinutes(15), window);
+        Assert.Null(problem);
     }
 
     [Theory]
@@ -259,17 +262,23 @@ public class SentryEventThrottleTests
     [InlineData("0", 0)]
     public void WindowFromConfiguration_ReadsSeconds(string value, int expectedSeconds)
     {
-        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), SentryEventThrottle.WindowFromConfiguration(ConfigurationWith(value)));
+        var window = SentryEventThrottle.WindowFromConfiguration(ConfigurationWith(value), out var problem);
+
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), window);
+        Assert.Null(problem);
     }
 
     [Theory]
     [InlineData("-1")]
     [InlineData("fifteen")]
-    public void WindowFromConfiguration_InvalidValue_Throws(string value)
+    public void WindowFromConfiguration_InvalidValue_FallsBackToDefaultAndReportsProblem(string value)
     {
-        var exception = Assert.Throws<InvalidOperationException>(() => SentryEventThrottle.WindowFromConfiguration(ConfigurationWith(value)));
+        var window = SentryEventThrottle.WindowFromConfiguration(ConfigurationWith(value), out var problem);
 
-        Assert.Contains(SentryEventThrottle.WindowSettingName, exception.Message);
+        Assert.Equal(TimeSpan.FromMinutes(15), window);
+        Assert.NotNull(problem);
+        Assert.Contains(SentryEventThrottle.WindowSettingName, problem);
+        Assert.Contains($"'{value}'", problem);
     }
 
     [Fact]

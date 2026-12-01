@@ -9,6 +9,7 @@ using Sentry.Azure.Functions.Worker;
 
 var sentryDsn = Environment.GetEnvironmentVariable("SentryDsn");
 var isSentryLoggingEnabled = !string.IsNullOrEmpty(sentryDsn);
+string? sentryWindowProblem = null;
 
 var host = new HostBuilder()
     .ConfigureAppConfiguration((context, config) =>
@@ -31,7 +32,7 @@ var host = new HostBuilder()
 
                 // The timer fires every 15 seconds, so a persistent fault repeats about 5,760 times a day.
                 // Send each distinct error at most once per window so one fault cannot exhaust the Sentry quota.
-                var repeatWindow = SentryEventThrottle.WindowFromConfiguration(context.Configuration);
+                var repeatWindow = SentryEventThrottle.WindowFromConfiguration(context.Configuration, out sentryWindowProblem);
                 if (repeatWindow > TimeSpan.Zero)
                 {
                     var throttle = new SentryEventThrottle(repeatWindow, TimeProvider.System);
@@ -77,5 +78,13 @@ var host = new HostBuilder()
         services.AddTransient<AutoScaler>();
     })
     .Build();
+
+// Sentry's options callback can't log, so it hands back any problem with its settings.
+// Resolve the logger first: creating it runs that callback and sets sentryWindowProblem.
+var startupLogger = host.Services.GetRequiredService<ILogger<Program>>();
+if (sentryWindowProblem != null)
+{
+    startupLogger.LogError("{Problem}", sentryWindowProblem);
+}
 
 host.Run();

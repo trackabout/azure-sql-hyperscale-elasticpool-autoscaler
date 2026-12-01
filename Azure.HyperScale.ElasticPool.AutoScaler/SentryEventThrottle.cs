@@ -37,9 +37,13 @@ public class SentryEventThrottle(TimeSpan window, TimeProvider timeProvider)
     /// <summary>
     /// Reads the repeat window from the <see cref="WindowSettingName"/> setting, in seconds.
     /// Defaults to 15 minutes. Zero means no throttling.
+    /// An invalid value falls back to the default and sets <paramref name="problem"/>, because
+    /// a typo in a reporting setting must not stop the autoscaler from starting. The caller
+    /// logs the problem once logging is running, so the typo still shows up in Sentry.
     /// </summary>
-    public static TimeSpan WindowFromConfiguration(IConfiguration configuration)
+    public static TimeSpan WindowFromConfiguration(IConfiguration configuration, out string? problem)
     {
+        problem = null;
         var value = configuration[WindowSettingName];
         if (string.IsNullOrWhiteSpace(value))
         {
@@ -48,8 +52,9 @@ public class SentryEventThrottle(TimeSpan window, TimeProvider timeProvider)
 
         if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds))
         {
-            throw new InvalidOperationException(
-                $"{WindowSettingName} must be a whole number of seconds, 0 or greater. 0 turns throttling off. The value was '{value}'.");
+            problem = $"{WindowSettingName} must be a whole number of seconds, 0 or greater. 0 turns throttling off. " +
+                      $"The value was '{value}'. Using the default of {DefaultWindow.TotalSeconds:0} seconds.";
+            return DefaultWindow;
         }
 
         return TimeSpan.FromSeconds(seconds);

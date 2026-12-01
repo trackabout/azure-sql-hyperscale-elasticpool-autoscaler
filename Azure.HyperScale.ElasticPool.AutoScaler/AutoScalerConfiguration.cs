@@ -25,7 +25,6 @@ public class AutoScalerConfiguration : IAutoScalerConfiguration
     public double VCoreCeiling { get; set; }
     public List<double> VCoreOptions { get; }
     public List<double> PerDatabaseMaximums { get; }
-    public bool IsSentryLoggingEnabled { get; }
     public string SentryDsn { get; }
     public int RetryCount { get; }
     public int RetryInterval { get; }
@@ -75,8 +74,6 @@ public class AutoScalerConfiguration : IAutoScalerConfiguration
         IsDryRun = configuration.GetValue<bool>("IsDryRun");
 
         SentryDsn = configuration.GetValue<string>("SentryDsn") ?? string.Empty;
-
-        IsSentryLoggingEnabled = !string.IsNullOrEmpty(SentryDsn);
 
         MaxExpectedScalingTimeSeconds = configuration.GetValue<int>("MaxExpectedScalingTimeSeconds");
         CoolDownPeriodSeconds = configuration.GetValue<int>("CoolDownPeriodSeconds");
@@ -196,7 +193,6 @@ public class AutoScalerConfiguration : IAutoScalerConfiguration
                $"VCoreCeiling: {VCoreCeiling}\n" +
                $"VCoreOptions: {string.Join(", ", VCoreOptions)}\n" +
                $"PerDatabaseMaximums: {string.Join(", ", PerDatabaseMaximums)}\n" +
-               $"IsSentryLoggingEnabled: {IsSentryLoggingEnabled}\n" +
                $"SentryDsn: {SentryDsn}\n" +
                $"RetryCount: {RetryCount}\n" +
                $"RetryInterval: {RetryInterval}\n" +

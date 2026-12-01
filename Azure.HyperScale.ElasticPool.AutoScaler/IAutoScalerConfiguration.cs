@@ -23,7 +23,6 @@ public interface IAutoScalerConfiguration
     double VCoreCeiling { get; }
     List<double> VCoreOptions { get; }
     List<double> PerDatabaseMaximums { get; }
-    bool IsSentryLoggingEnabled { get; }
     string SentryDsn { get; }
     int RetryCount { get; }
     int RetryInterval { get; }
