@@ -269,7 +269,7 @@ The default suits most deployments. Reasons to change it:
 
 A longer window means a longer wait for news. The next event for an error arrives only after the window has passed, so with a one-hour window you wait up to an hour to learn that the error is still repeating.
 
-The value must be a whole number of seconds, 0 or greater. Any other value stops the app at startup with a message that names the setting. The setting is only read when `SentryDsn` is set.
+The value must be a whole number of seconds, 0 or greater. Any other value doesn't stop the app. The AutoScaler uses the default of `900` and logs an error at startup that names the setting and the value, and Sentry receives that error. The setting is only read when `SentryDsn` is set.
 
 #### Which errors count as repeats
 
