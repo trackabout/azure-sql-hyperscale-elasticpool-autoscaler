@@ -26,6 +26,7 @@
     "RetryInterval": "5",
     "ScaleUpSteps": "1",
     "CheckpointConcurrency": "5",
+    "CheckpointTimeoutSeconds": "10",
     "PostCheckpointDelaySeconds": "3",
     "SqlInstanceName": "...",
     "SubscriptionId": "...",
