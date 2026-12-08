@@ -372,36 +372,19 @@ public class SqlRepository : ISqlRepository
             _logger.LogInformation("Checkpointing {Count} databases in pool {Pool} before scaling.",
                 databases.Count, elasticPoolName);
 
-            using var semaphore = new SemaphoreSlim(_config.CheckpointConcurrency);
-            var tasks = databases.Select(async dbName =>
-            {
-                await semaphore.WaitAsync().ConfigureAwait(false);
-                try
+            await CheckpointFanOut.RunAsync(elasticPoolName, databases, _config.CheckpointConcurrency, dbName =>
+                retryPolicy.ExecuteAsync(async () =>
                 {
-                    await retryPolicy.ExecuteAsync(async () =>
-                    {
-                        var connStr = BuildPoolDbConnectionString(_config.PoolDbConnection, dbName);
-                        await using var conn = await CreateSqlConnectionAsync(connStr);
-                        // Dapper auto-detects single-identifier SQL as a stored-procedure name.
-                        // The terminator + explicit CommandType.Text forces batch parsing so SQL Server
-                        // executes CHECKPOINT as the T-SQL command instead of EXEC CHECKPOINT.
-                        await conn.ExecuteAsync("CHECKPOINT;", commandType: CommandType.Text).ConfigureAwait(false);
-                    });
-                    _logger.LogInformation("Checkpoint completed for database {Database} in pool {Pool}.",
-                        dbName, elasticPoolName);
-                }
-                catch (Exception ex)
-                {
-                    _errorRecorder.RecordError(ex,
-                        $"{elasticPoolName}: Checkpoint failed for database {dbName}. Scaling will proceed.");
-                }
-                finally
-                {
-                    semaphore.Release();
-                }
-            });
-
-            await Task.WhenAll(tasks).ConfigureAwait(false);
+                    var connStr = BuildPoolDbConnectionString(_config.PoolDbConnection, dbName);
+                    await using var conn = await CreateSqlConnectionAsync(connStr);
+                    // Dapper auto-detects single-identifier SQL as a stored-procedure name.
+                    // The terminator + explicit CommandType.Text forces batch parsing so SQL Server
+                    // executes CHECKPOINT as the T-SQL command instead of EXEC CHECKPOINT.
+                    // The short timeout matters on a saturated pool, where a CHECKPOINT can stall for
+                    // the full default 30 seconds and delay the scale-up the pool needs.
+                    await conn.ExecuteAsync("CHECKPOINT;", commandType: CommandType.Text,
+                        commandTimeout: _config.CheckpointTimeoutSeconds).ConfigureAwait(false);
+                }), _logger).ConfigureAwait(false);
         }
         catch (SqlException ex)
         {

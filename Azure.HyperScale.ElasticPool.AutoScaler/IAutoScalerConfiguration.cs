@@ -32,6 +32,7 @@ public interface IAutoScalerConfiguration
     int ScaleUpSteps { get; }
     int CheckpointConcurrency { get; }
     int PostCheckpointDelaySeconds { get; }
+    int CheckpointTimeoutSeconds { get; }
 
     double GetVCoreFloorForPool(string poolName);
     double GetPerDatabaseMaxByVCore(double targetVCore);

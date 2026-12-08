@@ -34,6 +34,7 @@ public class AutoScalerConfiguration : IAutoScalerConfiguration
     public int ScaleUpSteps { get; set; }
     public int CheckpointConcurrency { get; set; }
     public int PostCheckpointDelaySeconds { get; set; }
+    public int CheckpointTimeoutSeconds { get; set; }
     public static bool IsUsingManagedIdentity => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AZURE_CLIENT_ID"));
     public static string ManagedIdentityClientId => Environment.GetEnvironmentVariable("AZURE_CLIENT_ID") ?? string.Empty;
 
@@ -80,6 +81,7 @@ public class AutoScalerConfiguration : IAutoScalerConfiguration
         ScaleUpSteps = configuration.GetValue<int>("ScaleUpSteps", 1);
         CheckpointConcurrency = configuration.GetValue<int>("CheckpointConcurrency", 5);
         PostCheckpointDelaySeconds = configuration.GetValue<int>("PostCheckpointDelaySeconds", 3);
+        CheckpointTimeoutSeconds = configuration.GetValue<int>("CheckpointTimeoutSeconds", 10);
 
         ElasticPools = configuration.GetValue<string>("ElasticPools")?
             .Split(',')
@@ -137,6 +139,13 @@ public class AutoScalerConfiguration : IAutoScalerConfiguration
         if (CheckpointConcurrency < 1 || CheckpointConcurrency > 25)
         {
             throw new InvalidOperationException("CheckpointConcurrency must be between 1 and 25.");
+        }
+
+        // SqlClient treats a command timeout of 0 as no limit, which would let one stuck CHECKPOINT
+        // hold up a scale-up indefinitely.
+        if (CheckpointTimeoutSeconds < 1 || CheckpointTimeoutSeconds > 300)
+        {
+            throw new InvalidOperationException("CheckpointTimeoutSeconds must be between 1 and 300.");
         }
 
 
@@ -201,7 +210,8 @@ public class AutoScalerConfiguration : IAutoScalerConfiguration
                $"CoolDownPeriodSeconds: {CoolDownPeriodSeconds}\n" +
                $"ScaleUpSteps: {ScaleUpSteps}\n" +
                $"CheckpointConcurrency: {CheckpointConcurrency}\n" +
-               $"PostCheckpointDelaySeconds: {PostCheckpointDelaySeconds}\n";
+               $"PostCheckpointDelaySeconds: {PostCheckpointDelaySeconds}\n" +
+               $"CheckpointTimeoutSeconds: {CheckpointTimeoutSeconds}\n";
     }
 
     private static List<double> ParseVCoreList(string vCoreOptions)

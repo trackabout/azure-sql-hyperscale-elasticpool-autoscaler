@@ -329,4 +329,33 @@ public class ConfigurationTests
         var exception = Assert.Throws<InvalidOperationException>(() => new AutoScalerConfiguration(configuration));
         Assert.Contains("None of the numeric values should be negative.", exception.Message);
     }
+
+    [Fact]
+    public void CheckpointTimeoutSeconds_DefaultsTo10()
+    {
+        var configuration = LoadConfiguration();
+        var config = new AutoScalerConfiguration(configuration);
+        Assert.Equal(10, config.CheckpointTimeoutSeconds);
+    }
+
+    [Fact]
+    public void CheckpointTimeoutSeconds_ReadsCustomValue()
+    {
+        var configuration = LoadConfiguration(new Dictionary<string, string?> { { "CheckpointTimeoutSeconds", "20" } });
+        var config = new AutoScalerConfiguration(configuration);
+        Assert.Equal(20, config.CheckpointTimeoutSeconds);
+    }
+
+    // SqlClient reads a command timeout of 0 as "wait forever", which would let one stuck
+    // CHECKPOINT hold up a scale-up indefinitely, so 0 is rejected rather than passed through.
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("301")]
+    public void CheckpointTimeoutSeconds_OutOfRange_ThrowsException(string value)
+    {
+        var configuration = LoadConfiguration(new Dictionary<string, string?> { { "CheckpointTimeoutSeconds", value } });
+        var exception = Assert.Throws<InvalidOperationException>(() => new AutoScalerConfiguration(configuration));
+        Assert.Contains("CheckpointTimeoutSeconds must be between 1 and 300", exception.Message);
+    }
 }
