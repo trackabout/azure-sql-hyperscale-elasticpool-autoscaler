@@ -6,7 +6,7 @@ Open-source autoscaler for Azure SQL Hyperscale Elastic Pools, filling a gap whe
 
 ## Tech Stack
 
-- **Language**: C# / .NET 8
+- **Language**: C# / .NET 10
 - **Runtime**: Azure Functions v4 (isolated worker model)
 - **Testing**: xUnit + Moq
 - **SQL**: Dapper + Microsoft.Data.SqlClient
