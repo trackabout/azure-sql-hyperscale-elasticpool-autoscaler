@@ -129,28 +129,16 @@ public class SqlRepository : ISqlRepository
                 return await retryPolicy.ExecuteAsync(async () =>
                 {
                     await using var databaseConnection = await CreateSqlConnectionAsync(BuildPoolDbConnectionString(_config.PoolDbConnection, db.DatabaseName));
-                    var statsRows = (await databaseConnection.QueryAsync<dynamic>(sql).ConfigureAwait(false)).ToList();
+                    var row = await databaseConnection.QuerySingleOrDefaultAsync<PoolStatsRow>(sql).ConfigureAwait(false);
 
-                    if (statsRows.Count == 0)
+                    var usage = row?.ToUsageInfo(db.ElasticPoolName);
+                    if (usage == null)
                     {
-                        return null;
+                        _logger.LogInformation("{Pool}: No metrics in the lookback window yet; skipping this pool for this run.",
+                            db.ElasticPoolName);
                     }
 
-                    var row = statsRows.First();
-
-                    return new UsageInfo
-                    {
-                        ElasticPoolName = db.ElasticPoolName,
-                        ElasticPoolCpuLimit = row.ElasticPoolCpuLimit,
-                        ShortAvgCpu = row.ShortAvgCpu,
-                        LongAvgCpu = row.LongAvgCpu,
-                        ShortWorkersPercent = row.ShortWorkers,
-                        LongWorkersPercent = row.LongWorkers,
-                        ShortInstanceCpu = row.ShortInstCpu,
-                        LongInstanceCpu = row.LongInstCpu,
-                        ShortDataIo = row.ShortDataIo,
-                        LongDataIo = row.LongDataIo
-                    };
+                    return usage;
                 }).ConfigureAwait(false);
             }
             catch (SqlException ex)
